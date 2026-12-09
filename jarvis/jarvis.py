@@ -26,6 +26,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import warnings
 from collections import deque
 from pathlib import Path
 
@@ -98,6 +99,13 @@ logging.basicConfig(
     ],
 )
 log = logging.getLogger("jarvis")
+# Model yuklashdagi ortiqcha yozuv va ogohlantirishlarni yashirish
+for noisy in ("httpx", "httpcore", "huggingface_hub", "urllib3", "faster_whisper"):
+    logging.getLogger(noisy).setLevel(logging.WARNING)
+logging.getLogger("huggingface_hub").setLevel(logging.ERROR)
+os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
+os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
+warnings.filterwarnings("ignore", message=".*unauthenticated requests.*")
 
 
 # ─────────────────────────── Ovozli signallar ───────────────────────────
