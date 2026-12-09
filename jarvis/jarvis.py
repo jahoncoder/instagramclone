@@ -46,7 +46,7 @@ CODE_PERMISSION_MODE = "acceptEdits"
 
 # "code" rejimida ochish mumkin bo'lgan dasturlar va papkalar (faqat shu ro'yxatdagilar ochiladi).
 # O'zingiznikini qo'shing: "nom": "dastur.exe" yoki to'liq yo'l, masalan
-#   "telegram": r"C:\Users\Ism\AppData\Roaming\Telegram Desktop\Telegram.exe",
+#   "steam": r"C:\Program Files (x86)\Steam\steam.exe",
 OPEN_APPS = {
     "notepad": "notepad.exe",
     "kalkulyator": "calc.exe",
@@ -57,6 +57,12 @@ OPEN_APPS = {
     "excel": "excel.exe",
     "sozlamalar": "ms-settings:",
     "vazifalar menejeri": "taskmgr.exe",
+    # Telegram Desktop: oddiy o'rnatilgan bo'lsa exe, Microsoft Store'dan bo'lsa tg:// havolasi orqali
+    "telegram": (
+        str(Path(os.environ.get("APPDATA", "")) / "Telegram Desktop" / "Telegram.exe")
+        if (Path(os.environ.get("APPDATA", "")) / "Telegram Desktop" / "Telegram.exe").exists()
+        else "tg://"
+    ),
 }
 OPEN_FOLDERS = {
     "ish stoli": Path.home() / "Desktop",

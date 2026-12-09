@@ -30,7 +30,7 @@ Kompyuter yoniq turganda fonda ishlaydi. **"Hey Jarvis"** deysiz, "ding" eshitil
 
 **Dastur va papka ochish (`code` rejimi):** *"Hey Jarvis... kalkulyatorni och"*, *"yuklamalar papkasini och"*, *"xarid.txt ni och"*. Xavfsizlik uchun faqat `jarvis.py` dagi **`OPEN_APPS`** va **`OPEN_FOLDERS`** ro'yxatlaridagi narsalar hamda `Jarvis` papkasidagi fayllar ochiladi. Claude buyruq bajarmaydi: u faqat nimani ochishni aytadi, ochishni Jarvis ro'yxatga qarab o'zi qiladi.
 
-- Tayyor dasturlar: notepad, kalkulyator, paint, chrome, edge, word, excel, sozlamalar, vazifalar menejeri.
+- Tayyor dasturlar: notepad, kalkulyator, paint, chrome, edge, word, excel, sozlamalar, vazifalar menejeri, telegram.
 - Tayyor papkalar: ish stoli, yuklamalar, hujjatlar, rasmlar, musiqa, videolar, jarvis.
 - O'z dasturingizni qo'shish: `OPEN_APPS` ga `"telegram": r"C:\...\Telegram.exe",` kabi qator qo'shing. To'liq yo'lni dastur yorlig'i ustida o'ng tugma → **Properties** → **Target** dan olasiz.
 
