@@ -42,6 +42,30 @@ CODE_WORKDIR = Path.home() / "Jarvis"   # "code" rejimida Claude Code ishlaydiga
 # Claude Code ruxsati: "acceptEdits" — CODE_WORKDIR ichida fayl yaratish/o'zgartirishni so'ramasdan bajaradi
 #                      "default"     — faqat javob beradi, fayllarga tegmaydi
 CODE_PERMISSION_MODE = "acceptEdits"
+
+# "code" rejimida ochish mumkin bo'lgan dasturlar va papkalar (faqat shu ro'yxatdagilar ochiladi).
+# O'zingiznikini qo'shing: "nom": "dastur.exe" yoki to'liq yo'l, masalan
+#   "telegram": r"C:\Users\Ism\AppData\Roaming\Telegram Desktop\Telegram.exe",
+OPEN_APPS = {
+    "notepad": "notepad.exe",
+    "kalkulyator": "calc.exe",
+    "paint": "mspaint.exe",
+    "chrome": "chrome.exe",
+    "edge": "msedge.exe",
+    "word": "winword.exe",
+    "excel": "excel.exe",
+    "sozlamalar": "ms-settings:",
+    "vazifalar menejeri": "taskmgr.exe",
+}
+OPEN_FOLDERS = {
+    "ish stoli": Path.home() / "Desktop",
+    "yuklamalar": Path.home() / "Downloads",
+    "hujjatlar": Path.home() / "Documents",
+    "rasmlar": Path.home() / "Pictures",
+    "musiqa": Path.home() / "Music",
+    "videolar": Path.home() / "Videos",
+    "jarvis": CODE_WORKDIR,
+}
 SILENCE_SECONDS = 1.2        # shuncha jim turilsa — gap tugadi deb hisoblanadi
 MAX_COMMAND_SECONDS = 20     # bitta buyruqning eng uzun davomiyligi
 WAIT_FOR_SPEECH_SECONDS = 5  # "ding"dan keyin gap boshlanishini kutish vaqti
@@ -216,7 +240,12 @@ class ClaudeCode:
         self.system = (
             "Sen Jarvis — ovozli yordamchisan. Javobing ovoz chiqarib o'qiladi: "
             f"qisqa (1-3 gap), markdown, ro'yxat va kodsiz, {lang_name} tilida javob ber. "
-            "Fayl yaratishni so'rashsa, joriy papkada yarat va qaysi nom bilan saqlaganingni ayt."
+            "Fayl yaratishni so'rashsa, joriy papkada yarat va qaysi nom bilan saqlaganingni ayt. "
+            "Dastur, papka yoki joriy papkadagi faylni ochishni so'rashsa, buyruq bajarma — "
+            "javobing oxiriga alohida qatorda [OCH: nom] yoz (bir nechta bo'lsa, har biri alohida qatorda). "
+            f"Dasturlar: {', '.join(OPEN_APPS)}. Papkalar: {', '.join(OPEN_FOLDERS)}. "
+            "Fayl uchun uning nomini yoz, masalan [OCH: xarid.txt]. "
+            "Ro'yxatda yo'q narsani ocholmasligingni ayt."
         )
 
     def ask(self, text: str) -> str:
@@ -234,6 +263,41 @@ class ClaudeCode:
             return "Kechirasiz, xatolik yuz berdi."
         self.has_session = True
         return result.stdout.strip()
+
+
+OPEN_TAG = re.compile(r"\[\s*OCH\s*:\s*([^\]]+?)\s*\]", re.I)
+
+
+def resolve_open_target(name: str) -> str | None:
+    """Faqat ruxsat etilgan ro'yxatdagi dastur/papkani yoki Jarvis papkasidagi faylni qaytaradi."""
+    key = name.strip().lower()
+    if key in OPEN_APPS:
+        return OPEN_APPS[key]
+    if key in OPEN_FOLDERS:
+        folder = Path(OPEN_FOLDERS[key])
+        if not folder.exists():  # OneDrive ichiga ko'chirilgan bo'lishi mumkin
+            folder = Path.home() / "OneDrive" / folder.name
+        return str(folder) if folder.exists() else None
+    workdir = CODE_WORKDIR.resolve()
+    file = (workdir / name.strip()).resolve()
+    if file.is_relative_to(workdir) and file.exists():
+        return str(file)
+    return None
+
+
+def run_open_tags(reply: str) -> str:
+    """Javobdagi [OCH: ...] belgilarini bajaradi va ularni matndan olib tashlaydi."""
+    for name in OPEN_TAG.findall(reply):
+        target = resolve_open_target(name)
+        if target is None:
+            log.warning("Ochib bo'lmadi (ro'yxatda yo'q yoki topilmadi): %s", name)
+            continue
+        log.info("Ochilmoqda: %s -> %s", name, target)
+        try:
+            os.startfile(target)  # type: ignore[attr-defined]  # faqat Windows'da bor
+        except Exception as e:
+            log.warning("Ochishda xato (%s): %s", name, e)
+    return OPEN_TAG.sub("", reply).strip()
 
 
 def clean_for_speech(text: str) -> str:
@@ -312,7 +376,7 @@ def main() -> None:
                     beep("done")
                     try:
                         if claude:
-                            reply = claude.ask(text)
+                            reply = run_open_tags(claude.ask(text))
                             log.info("Jarvis: %s", reply)
                             speak(reply, language)
                         else:
