@@ -26,6 +26,8 @@ Kompyuter yoniq turganda fonda ishlaydi. **"Hey Jarvis"** deysiz, "ding" eshitil
 
 **`code` rejimi uchun:** Claude Code o'rnatilgan va hisobingizga kirilgan bo'lishi kerak. Uni bir marta `claude` buyrug'i bilan ishga tushirib, login qiling. Keyin `start_jarvis.bat` ichidagi `--mode app` ni `--mode code` ga almashtiring.
 
+**Fayl yaratish (`code` rejimi):** Jarvis `C:\Users\<ismingiz>\Jarvis` papkasida fayl yaratadi va o'zgartiradi, sizdan so'ramasdan. Masalan: *"Hey Jarvis... xarid.txt fayl yarat, ichiga non, sut, tuxum deb yoz"*. Boshqa papkalarga tegmaydi va buyruqlar (dastur ishga tushirish) bajarmaydi. Buni o'chirish uchun `jarvis.py` dagi `CODE_PERMISSION_MODE` ni `"default"` qiling.
+
 ## Kompyuter yonganda avtomatik ishga tushirish
 
 1. `Win + R` bosing, `shell:startup` deb yozing va Enter bosing.

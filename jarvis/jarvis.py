@@ -39,6 +39,9 @@ WHISPER_MODEL = "small"      # "base" (tez) | "small" | "medium" (aniqroq, sekin
 WAKE_THRESHOLD = 0.5         # 0..1 — tez-tez o'zi yonib ketsa oshiring, eshitmasa kamaytiring
 CLAUDE_WINDOW_TITLE = "Claude"
 CODE_WORKDIR = Path.home() / "Jarvis"   # "code" rejimida Claude Code ishlaydigan papka
+# Claude Code ruxsati: "acceptEdits" — CODE_WORKDIR ichida fayl yaratish/o'zgartirishni so'ramasdan bajaradi
+#                      "default"     — faqat javob beradi, fayllarga tegmaydi
+CODE_PERMISSION_MODE = "acceptEdits"
 SILENCE_SECONDS = 1.2        # shuncha jim turilsa — gap tugadi deb hisoblanadi
 MAX_COMMAND_SECONDS = 20     # bitta buyruqning eng uzun davomiyligi
 WAIT_FOR_SPEECH_SECONDS = 5  # "ding"dan keyin gap boshlanishini kutish vaqti
@@ -212,11 +215,13 @@ class ClaudeCode:
         lang_name = {"uz": "o'zbek (lotin yozuvida)", "ru": "rus", "en": "ingliz"}.get(language or "", "foydalanuvchi tilida")
         self.system = (
             "Sen Jarvis — ovozli yordamchisan. Javobing ovoz chiqarib o'qiladi: "
-            f"qisqa (1-3 gap), markdown, ro'yxat va kodsiz, {lang_name} tilida javob ber."
+            f"qisqa (1-3 gap), markdown, ro'yxat va kodsiz, {lang_name} tilida javob ber. "
+            "Fayl yaratishni so'rashsa, joriy papkada yarat va qaysi nom bilan saqlaganingni ayt."
         )
 
     def ask(self, text: str) -> str:
-        args = [self.exe, "-p", "--append-system-prompt", self.system]
+        args = [self.exe, "-p", "--permission-mode", CODE_PERMISSION_MODE,
+                "--append-system-prompt", self.system]
         if self.has_session:
             args.append("--continue")  # oldingi suhbatni davom ettirish
         # Savol stdin orqali beriladi — maxsus belgilar buyruq qatorini buzmaydi
