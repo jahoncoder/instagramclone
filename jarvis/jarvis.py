@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import logging
 import os
 import queue
@@ -57,12 +58,6 @@ OPEN_APPS = {
     "excel": "excel.exe",
     "sozlamalar": "ms-settings:",
     "vazifalar menejeri": "taskmgr.exe",
-    # Telegram Desktop: oddiy o'rnatilgan bo'lsa exe, Microsoft Store'dan bo'lsa tg:// havolasi orqali
-    "telegram": (
-        str(Path(os.environ.get("APPDATA", "")) / "Telegram Desktop" / "Telegram.exe")
-        if (Path(os.environ.get("APPDATA", "")) / "Telegram Desktop" / "Telegram.exe").exists()
-        else "tg://"
-    ),
 }
 OPEN_FOLDERS = {
     "ish stoli": Path.home() / "Desktop",
@@ -73,6 +68,17 @@ OPEN_FOLDERS = {
     "videolar": Path.home() / "Videos",
     "jarvis": CODE_WORKDIR,
 }
+# Saytlar. Bundan tashqari Claude istalgan https:// havolani (masalan YouTube qidiruvi) ochishi mumkin.
+OPEN_SITES = {
+    "youtube": "https://www.youtube.com",
+    "google": "https://www.google.com",
+    "instagram": "https://www.instagram.com",
+    "gmail": "https://mail.google.com",
+    "telegram web": "https://web.telegram.org",
+}
+# Kompyuterdagi barcha dasturlar (Start menyusidan) avtomatik qo'shiladi — Premiere Pro,
+# After Effects, Telegram va h.k. Shu so'zlar bor yorliqlar e'tiborga olinmaydi:
+SKIP_APP_WORDS = ("uninstall", "удал", "readme", "read me", "help", "documentation", "license", "website")
 SILENCE_SECONDS = 1.2        # shuncha jim turilsa — gap tugadi deb hisoblanadi
 MAX_COMMAND_SECONDS = 20     # bitta buyruqning eng uzun davomiyligi
 WAIT_FOR_SPEECH_SECONDS = 5  # "ding"dan keyin gap boshlanishini kutish vaqti
@@ -277,9 +283,13 @@ class ClaudeCode:
             "Fayl yaratishni so'rashsa, joriy papkada yarat va qaysi nom bilan saqlaganingni ayt. "
             "Dastur, papka yoki joriy papkadagi faylni ochishni so'rashsa, buyruq bajarma — "
             "javobing oxiriga alohida qatorda [OCH: nom] yoz (bir nechta bo'lsa, har biri alohida qatorda). "
-            f"Dasturlar: {', '.join(OPEN_APPS)}. Papkalar: {', '.join(OPEN_FOLDERS)}. "
+            f"Kompyuterdagi dasturlar: {', '.join(APPS)}. "
+            f"Papkalar: {', '.join(OPEN_FOLDERS)}; ichidagi papka uchun masalan [OCH: ish stoli/Loyihalar] "
+            "yoki to'liq yo'l [OCH: D:\\Montaj]. "
+            f"Saytlar: {', '.join(OPEN_SITES)}; boshqa sayt yoki qidiruv uchun to'liq https havola yoz, "
+            "masalan [OCH: https://www.youtube.com/results?search_query=uzbek+music]. "
             "Fayl uchun uning nomini yoz, masalan [OCH: xarid.txt]. "
-            "Ro'yxatda yo'q narsani ocholmasligingni ayt."
+            "Dastur nomini ro'yxatdagidek aniq yoz. Ro'yxatda yo'q narsani ocholmasligingni ayt."
         )
 
     def ask(self, text: str) -> str:
@@ -303,19 +313,88 @@ WAKE_PHRASE = re.compile(r"^\W*(hey|hi|xay|hay|эй|хей)?[\s,]*(jarvis|djarvi
 OPEN_TAG = re.compile(r"\[\s*OCH\s*:\s*([^\]]+?)\s*\]", re.I)
 
 
+BLOCKED_EXTENSIONS = {".exe", ".bat", ".cmd", ".com", ".ps1", ".psm1", ".vbs", ".vbe", ".js", ".jse",
+                      ".wsf", ".wsh", ".hta", ".msi", ".msc", ".scr", ".lnk", ".url", ".reg", ".py", ".pyw",
+                      ".jar", ".cpl", ".pif", ".appref-ms", ".settingcontent-ms"}
+APPS: dict[str, str] = {}  # ishga tushganda to'ldiriladi: discover_apps() + OPEN_APPS
+
+
+def discover_apps() -> dict[str, str]:
+    """Start menyusidagi barcha dasturlarni topadi (oddiy va Microsoft Store dasturlari)."""
+    found: dict[str, str] = {}
+    if os.name != "nt":
+        return found
+
+    def ok(name: str) -> bool:
+        return bool(name) and not any(w in name for w in SKIP_APP_WORDS)
+
+    # 1) Store dasturlari ham kiradigan to'liq ro'yxat
+    try:
+        out = subprocess.run(
+            ["powershell", "-NoProfile", "-Command",
+             "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-StartApps | ConvertTo-Json -Compress"],
+            capture_output=True, text=True, encoding="utf-8", timeout=60,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        data = json.loads(out.stdout or "[]")
+        for app in [data] if isinstance(data, dict) else data:
+            name = str(app.get("Name", "")).strip().lower()
+            if ok(name) and app.get("AppID"):
+                found.setdefault(name, "shell:AppsFolder\\" + app["AppID"])
+    except Exception as e:
+        log.warning("Get-StartApps ishlamadi: %s", e)
+
+    # 2) Start menyusidagi yorliqlar (.lnk)
+    for base in (os.environ.get("PROGRAMDATA"), os.environ.get("APPDATA")):
+        if not base:
+            continue
+        for lnk in (Path(base) / "Microsoft" / "Windows" / "Start Menu" / "Programs").rglob("*.lnk"):
+            name = lnk.stem.strip().lower()
+            if ok(name):
+                found.setdefault(name, str(lnk))
+    return found
+
+
+def _known_folder(key: str) -> Path | None:
+    if key not in OPEN_FOLDERS:
+        return None
+    folder = Path(OPEN_FOLDERS[key])
+    if not folder.exists():  # OneDrive ichiga ko'chirilgan bo'lishi mumkin
+        folder = Path.home() / "OneDrive" / folder.name
+    return folder if folder.exists() else None
+
+
 def resolve_open_target(name: str) -> str | None:
-    """Faqat ruxsat etilgan ro'yxatdagi dastur/papkani yoki Jarvis papkasidagi faylni qaytaradi."""
-    key = name.strip().lower()
-    if key in OPEN_APPS:
-        return OPEN_APPS[key]
-    if key in OPEN_FOLDERS:
-        folder = Path(OPEN_FOLDERS[key])
-        if not folder.exists():  # OneDrive ichiga ko'chirilgan bo'lishi mumkin
-            folder = Path.home() / "OneDrive" / folder.name
-        return str(folder) if folder.exists() else None
+    """Ochish mumkin bo'lgan narsani qaytaradi: dastur, sayt, papka yoki Jarvis papkasidagi fayl.
+    Ixtiyoriy .exe/.bat fayllar ochilmaydi — faqat ro'yxatdagi dasturlar."""
+    raw = name.strip().strip("'\"")
+    key = raw.lower()
+
+    if key.startswith(("https://", "http://")):
+        return raw
+    if key in OPEN_SITES:
+        return OPEN_SITES[key]
+    if key in APPS:
+        return APPS[key]
+    if (folder := _known_folder(key)) is not None:
+        return str(folder)
+
+    # Papka: to'liq yo'l (C:\...) yoki "ish stoli/Loyihalar" kabi
+    parts = re.split(r"[\\/]", raw, maxsplit=1)
+    base = _known_folder(parts[0].lower()) if len(parts) == 2 else None
+    candidate = (base / parts[1]) if base else Path(raw)
+    if candidate.is_absolute() and candidate.is_dir():
+        return str(candidate)
+
+    # Dastur nomining bir qismi: "premiere" -> "adobe premiere pro 2025"
+    matches = sorted((n for n in APPS if key in n), key=len) if len(key) >= 3 else []
+    if matches:
+        return APPS[matches[0]]
+
+    # Jarvis papkasidagi fayl — lekin ishga tushadigan fayllar emas (Claude o'zi yozgan .bat va h.k.)
     workdir = CODE_WORKDIR.resolve()
-    file = (workdir / name.strip()).resolve()
-    if file.is_relative_to(workdir) and file.exists():
+    file = (workdir / raw).resolve()
+    if file.is_relative_to(workdir) and file.is_file() and file.suffix.lower() not in BLOCKED_EXTENSIONS:
         return str(file)
     return None
 
@@ -384,6 +463,11 @@ def main() -> None:
 
     wake = load_wakeword()
     stt = Transcriber(args.model, language)
+    APPS.update(discover_apps())
+    APPS.update(OPEN_APPS)  # qo'lda yozilganlar ustun
+    if not any("telegram" in n for n in APPS):  # Start menyusida topilmasa — tg:// havolasi orqali
+        APPS["telegram"] = "tg://"
+    log.info("Topilgan dasturlar: %d ta", len(APPS))
     claude = ClaudeCode(language) if args.mode == "code" else None
 
     with Mic() as mic:

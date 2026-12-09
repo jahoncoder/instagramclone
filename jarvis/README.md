@@ -28,11 +28,15 @@ Kompyuter yoniq turganda fonda ishlaydi. **"Hey Jarvis"** deysiz, "ding" eshitil
 
 **Fayl yaratish (`code` rejimi):** Jarvis `C:\Users\<ismingiz>\Jarvis` papkasida fayl yaratadi va o'zgartiradi, sizdan so'ramasdan. Masalan: *"Hey Jarvis... xarid.txt fayl yarat, ichiga non, sut, tuxum deb yoz"*. Boshqa papkalarga tegmaydi va buyruqlar (dastur ishga tushirish) bajarmaydi. Buni o'chirish uchun `jarvis.py` dagi `CODE_PERMISSION_MODE` ni `"default"` qiling.
 
-**Dastur va papka ochish (`code` rejimi):** *"Hey Jarvis... kalkulyatorni och"*, *"yuklamalar papkasini och"*, *"xarid.txt ni och"*. Xavfsizlik uchun faqat `jarvis.py` dagi **`OPEN_APPS`** va **`OPEN_FOLDERS`** ro'yxatlaridagi narsalar hamda `Jarvis` papkasidagi fayllar ochiladi. Claude buyruq bajarmaydi: u faqat nimani ochishni aytadi, ochishni Jarvis ro'yxatga qarab o'zi qiladi.
+**Dastur, sayt va papka ochish (`code` rejimi):** *"Hey Jarvis... Premiere Pro'ni och"*, *"Telegramni och"*, *"YouTube'da o'zbek musiqasini qidir"*, *"ish stolidagi Montaj papkasini och"*.
 
-- Tayyor dasturlar: notepad, kalkulyator, paint, chrome, edge, word, excel, sozlamalar, vazifalar menejeri, telegram.
-- Tayyor papkalar: ish stoli, yuklamalar, hujjatlar, rasmlar, musiqa, videolar, jarvis.
-- O'z dasturingizni qo'shish: `OPEN_APPS` ga `"telegram": r"C:\...\Telegram.exe",` kabi qator qo'shing. To'liq yo'lni dastur yorlig'i ustida o'ng tugma → **Properties** → **Target** dan olasiz.
+- **Dasturlar:** Jarvis ishga tushganda **Start menyusidagi barcha dasturlarni** o'zi topadi: Premiere Pro, After Effects, Telegram, Chrome, Store dasturlari va h.k. Nechta topilgani oynada `Topilgan dasturlar: N ta` deb chiqadi. Yangi dastur o'rnatsangiz, Jarvis'ni qayta ishga tushiring.
+- **Saytlar:** YouTube, Google, Instagram, Gmail, Telegram Web va istalgan `https://` havola (masalan YouTube qidiruvi). Brauzerda ochiladi.
+- **Papkalar:** ish stoli, yuklamalar, hujjatlar, rasmlar, musiqa, videolar, jarvis; ularning ichidagi papkalar (*"ish stolidagi Loyihalar papkasi"*) va to'liq yo'l (*"D diskdagi Montaj papkasi"*).
+- **Fayllar:** faqat `Jarvis` papkasidagi fayllar ochiladi, `.exe`, `.bat` kabi ishga tushadigan fayllar esa ochilmaydi.
+- Start menyusida yo'q dasturni qo'lda qo'shish: `jarvis.py` dagi `OPEN_APPS` ga `"steam": r"C:\Program Files (x86)\Steam\steam.exe",` kabi qator qo'shing. To'liq yo'lni dastur yorlig'i ustida o'ng tugma → **Properties** → **Target** dan olasiz.
+
+Claude kompyuterda buyruq bajarmaydi: u faqat nimani ochishni aytadi, ochishni esa Jarvis o'zi, yuqoridagi qoidalar bo'yicha qiladi.
 
 ## Kompyuter yonganda avtomatik ishga tushirish
 
