@@ -34,7 +34,7 @@ import numpy as np
 import sounddevice as sd
 
 # ─────────────────────────── SOZLAMALAR ───────────────────────────
-MODE = "app"                 # "app" (Claude ilovasiga yozish) yoki "code" (Claude Code + ovozli javob)
+MODE = "code"                # "app" (Claude ilovasiga yozish) yoki "code" (Claude Code + ovozli javob)
 LANGUAGE = "uz"              # "uz", "ru", "en" yoki None (avtomatik aniqlash)
 WHISPER_MODEL = "small"      # "base" (tez) | "small" | "medium" (aniqroq, sekinroq)
 WAKE_THRESHOLD = 0.5         # 0..1 — tez-tez o'zi yonib ketsa oshiring, eshitmasa kamaytiring
