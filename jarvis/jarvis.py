@@ -237,11 +237,31 @@ def send_to_claude_app(text: str) -> None:
 
 
 # ─────────────────────────── "code" rejimi ───────────────────────────
+def find_claude() -> str | None:
+    """`claude` ni PATH'dan, topilmasa odatiy o'rnatish joylaridan qidiradi."""
+    found = shutil.which("claude")
+    if found:
+        return found
+    home = Path.home()
+    appdata = Path(os.environ.get("APPDATA", home / "AppData" / "Roaming"))
+    for candidate in (
+        home / ".local" / "bin" / "claude.exe",   # rasmiy o'rnatuvchi
+        appdata / "npm" / "claude.cmd",           # npm orqali o'rnatilgan
+    ):
+        if candidate.exists():
+            return str(candidate)
+    return None
+
+
 class ClaudeCode:
     def __init__(self, language: str | None) -> None:
-        self.exe = shutil.which("claude")
+        self.exe = find_claude()
         if not self.exe:
-            raise SystemExit("`claude` buyrug'i topilmadi. Claude Code o'rnatilganini tekshiring (README).")
+            raise SystemExit(
+                "`claude` buyrug'i topilmadi. Claude Code'ni o'rnating — PowerShell'da:\n"
+                "    irm https://claude.ai/install.ps1 | iex\n"
+                "so'ng yangi oynada `claude` deb yozib, hisobingizga kiring."
+            )
         CODE_WORKDIR.mkdir(parents=True, exist_ok=True)
         self.has_session = False
         lang_name = {"uz": "o'zbek (lotin yozuvida)", "ru": "rus", "en": "ingliz"}.get(language or "", "foydalanuvchi tilida")
