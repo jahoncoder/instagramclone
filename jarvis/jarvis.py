@@ -519,7 +519,10 @@ def main() -> None:
                 # "Hey Jarvis" so'zining o'zi ham yozib olingan bo'lsa, uni olib tashlaymiz
                 text = WAKE_PHRASE.sub("", stt(audio)).strip()
                 log.info("Siz: %s", text)
-                if text and text.lower().strip(" .!?,") not in CANCEL_WORDS:
+                if args.debug:  # test rejimi: faqat eshitganini ko'rsatadi, hech qayerga yubormaydi
+                    beep("done")
+                    print(f"\n>>> Eshitildi: {text}\n")
+                elif text and text.lower().strip(" .!?,") not in CANCEL_WORDS:
                     beep("done")
                     try:
                         if claude:
