@@ -132,12 +132,25 @@ def beep(kind: str) -> None:
 
 
 # ─────────────────────────── Mikrofon ───────────────────────────
+def list_mics() -> None:
+    default_in = sd.default.device[0]
+    print("\nMikrofonlar (--mic RAQAM bilan tanlang):")
+    for i, d in enumerate(sd.query_devices()):
+        if d["max_input_channels"] > 0:
+            mark = "  <- hozirgi (standart)" if i == default_in else ""
+            print(f"  {i:3}: {d['name']}  [{sd.query_hostapis(d['hostapi'])['name']}]{mark}")
+    print()
+
+
 class Mic:
-    def __init__(self) -> None:
+    def __init__(self, device: int | None = None) -> None:
         self.q: queue.Queue[np.ndarray] = queue.Queue()
         self.stream = sd.InputStream(
-            samplerate=SAMPLE_RATE, channels=1, dtype="int16", blocksize=CHUNK, callback=self._cb
+            samplerate=SAMPLE_RATE, channels=1, dtype="int16", blocksize=CHUNK, callback=self._cb,
+            device=device,
         )
+        info = sd.query_devices(device if device is not None else sd.default.device[0])
+        log.info("Mikrofon: %s", info["name"])
 
     def _cb(self, indata, frames, time_info, status) -> None:
         self.q.put(indata[:, 0].copy())
@@ -458,7 +471,13 @@ def main() -> None:
     p.add_argument("--lang", default=LANGUAGE, help="uz | ru | en | auto")
     p.add_argument("--model", default=WHISPER_MODEL, help="base | small | medium")
     p.add_argument("--threshold", type=float, default=WAKE_THRESHOLD)
+    p.add_argument("--mic", type=int, default=None, help="mikrofon raqami (--list-mics ko'rsatadi)")
+    p.add_argument("--list-mics", action="store_true", help="mikrofonlar ro'yxatini ko'rsatish")
+    p.add_argument("--debug", action="store_true", help="ovoz balandligi va 'Hey Jarvis' ehtimolini ko'rsatish")
     args = p.parse_args()
+    if args.list_mics:
+        list_mics()
+        return
     language = None if args.lang in (None, "auto") else args.lang
 
     wake = load_wakeword()
@@ -470,14 +489,22 @@ def main() -> None:
     log.info("Topilgan dasturlar: %d ta", len(APPS))
     claude = ClaudeCode(language) if args.mode == "code" else None
 
-    with Mic() as mic:
+    with Mic(args.mic) as mic:
         log.info("Tayyor! Rejim: %s. 'Hey Jarvis' deng...", args.mode)
         levels: deque[float] = deque(maxlen=40)  # oxirgi ~3 soniya ovoz balandligi
+        dbg_level, dbg_score, dbg_n = 0.0, 0.0, 0
         while True:
             chunk = mic.read()
             levels.append(rms(chunk))
             noise = float(np.percentile(levels, 20))  # fon shovqini (gap emas) darajasi
             score = max(wake.predict(chunk).values())
+            if args.debug:  # har ~1 soniyada: ovoz balandligi va eng yuqori "Hey Jarvis" ehtimoli
+                dbg_level, dbg_score, dbg_n = max(dbg_level, levels[-1]), max(dbg_score, score), dbg_n + 1
+                if dbg_n >= 12:
+                    bar = "#" * min(30, int(dbg_level / 300))
+                    print(f"Ovoz: {bar:<30} {int(dbg_level):6}   Hey Jarvis: {dbg_score:.2f}"
+                          f"{'  <- mikrofon jim! boshqasini tanlang' if dbg_level < 50 else ''}")
+                    dbg_level, dbg_score, dbg_n = 0.0, 0.0, 0
             if score < args.threshold:
                 continue
 
