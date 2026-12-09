@@ -293,6 +293,7 @@ class ClaudeCode:
         return result.stdout.strip()
 
 
+WAKE_PHRASE = re.compile(r"^\W*(hey|hi|xay|hay|эй|хей)?[\s,]*(jarvis|djarvis|jarvi[sz]|джарвис)\W*", re.I)
 OPEN_TAG = re.compile(r"\[\s*OCH\s*:\s*([^\]]+?)\s*\]", re.I)
 
 
@@ -398,7 +399,8 @@ def main() -> None:
                 log.info("Hech narsa eshitilmadi.")
                 beep("done")
             else:
-                text = stt(audio)
+                # "Hey Jarvis" so'zining o'zi ham yozib olingan bo'lsa, uni olib tashlaymiz
+                text = WAKE_PHRASE.sub("", stt(audio)).strip()
                 log.info("Siz: %s", text)
                 if text and text.lower().strip(" .!?,") not in CANCEL_WORDS:
                     beep("done")
