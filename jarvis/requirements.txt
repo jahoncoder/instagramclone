@@ -1,0 +1,10 @@
+openwakeword==0.6.0
+onnxruntime
+sounddevice
+numpy
+faster-whisper
+edge-tts
+pygame
+pyautogui
+pygetwindow
+pyperclip
